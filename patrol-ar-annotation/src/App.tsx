@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { Annotation, PatrolRecord } from "./types";
 import { detectObjectsWithYolo, isYoloModelLoaded } from "./utils/yoloDetection";
 import { generateRecord } from "./utils/recordGenerator";
 import { loadRecords, addRecord, deleteRecord } from "./utils/storage";
 import { exportCsv } from "./utils/exportCsv";
+import { exportZip } from "./utils/exportZip";
 import ImageUploader from "./components/ImageUploader";
 import AnnotationCanvas from "./components/AnnotationCanvas";
 import AnnotationEditor from "./components/AnnotationEditor";
@@ -38,9 +40,24 @@ function getTodayStr(): string {
   return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
 }
 
+/** 页面过渡动画配置 */
+const pageTransition = {
+  initial: { opacity: 0, scale: 0.985, y: 6 },
+  animate: { opacity: 1, scale: 1, y: 0 },
+  exit: { opacity: 0, scale: 0.985, y: -6 },
+  transition: { duration: 0.35, ease: [0.4, 0, 0.2, 1] as const },
+};
+
+/** 卡片入场动画 */
+const cardEnter = (delay: number) => ({
+  initial: { opacity: 0, y: 20 },
+  animate: { opacity: 1, y: 0 },
+  transition: { duration: 0.4, ease: [0.4, 0, 0.2, 1] as const, delay },
+});
+
 /**
  * 智慧巡逻 AR 标注助手 - 主应用组件
- * 公安巡逻智能工作台：YOLO 本地识别 + AR 标注 + 台账管理
+ * 现代 AI 智能工作台：YOLO 本地识别 + AR 标注 + 台账管理
  */
 const App: React.FC = () => {
   // ========== 全局状态 ==========
@@ -55,9 +72,25 @@ const App: React.FC = () => {
   const [detectError, setDetectError] = useState<string | null>(null);
   const [modelLoading, setModelLoading] = useState(false);
 
+  // 模型控制状态
+  const [selectedModel, setSelectedModel] = useState<string>("yolov8");
+  const [confidenceThreshold, setConfidenceThreshold] = useState<number>(0.5);
+
   // ========== 初始化 ==========
   useEffect(() => {
     setRecords(loadRecords());
+  }, []);
+
+  // 鼠标跟随背景光效：在 body 上设置 CSS 变量供径向渐变使用
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      const x = (e.clientX / window.innerWidth) * 100;
+      const y = (e.clientY / window.innerHeight) * 100;
+      document.body.style.setProperty("--mouse-x", `${x}%`);
+      document.body.style.setProperty("--mouse-y", `${y}%`);
+    };
+    window.addEventListener("mousemove", handleMouseMove);
+    return () => window.removeEventListener("mousemove", handleMouseMove);
   }, []);
 
   const refreshRecords = useCallback(() => {
@@ -92,13 +125,11 @@ const App: React.FC = () => {
     const img = new Image();
     img.onload = async () => {
       try {
-        // 判断是否首次加载模型
         const isFirstLoad = !isYoloModelLoaded();
         if (isFirstLoad) {
           setModelLoading(true);
         }
 
-        // 调用 YOLO ONNX 浏览器端识别
         const newAnnotations = await detectObjectsWithYolo(
           dataUrl,
           img.naturalWidth,
@@ -106,10 +137,6 @@ const App: React.FC = () => {
         );
         setAnnotations(newAnnotations);
         setModelLoading(false);
-
-        if (newAnnotations.length === 0) {
-          // 无识别结果，不弹 alert，在 UI 中显示提示
-        }
 
         const newRecord = generateRecord(dataUrl, newAnnotations);
         setRecord(newRecord);
@@ -243,10 +270,24 @@ const App: React.FC = () => {
     exportCsv(records, filename);
   }, [records]);
 
+  /** ZIP 导出：CSV + images 文件夹 */
+  const handleExportZip = useCallback(async () => {
+    if (records.length === 0) {
+      alert("没有可导出的记录。");
+      return;
+    }
+    try {
+      const filename = `巡逻记录包_${new Date().toISOString().slice(0, 10)}.zip`;
+      await exportZip(records, filename);
+    } catch (err) {
+      console.error("ZIP 导出失败:", err);
+      alert("导出失败，请重试。");
+    }
+  }, [records]);
+
   // ========== 当前选中标注 ==========
   const selectedAnnotation = annotations.find((a) => a.id === selectedId) || null;
 
-  // 目标统计
   const personCount = annotations.filter((a) => a.type === "person").length;
   const vehicleCount = annotations.filter((a) => a.type === "vehicle").length;
   const objectCount = annotations.filter((a) => a.type === "object").length;
@@ -309,6 +350,9 @@ const App: React.FC = () => {
     [records]
   );
 
+  /** 判断当前视图 */
+  const isHomePage = !showHistory && !viewingRecord && !imageDataUrl;
+
   // ========== 渲染 ==========
   return (
     <div className="app">
@@ -326,7 +370,7 @@ const App: React.FC = () => {
           </span>
         </div>
         <div className="header-actions">
-          {!showHistory && !viewingRecord && !imageDataUrl && (
+          {isHomePage && (
             <button
               className="btn btn-ghost"
               onClick={() => setShowHistory(true)}
@@ -354,440 +398,507 @@ const App: React.FC = () => {
 
       {/* ====== 主内容区 ====== */}
       <main className="app-main">
-        {showHistory ? (
-          /* ====== 历史台账视图（表格型） ====== */
-          <section className="section section-full">
-            <div className="section-header">
-              <h3>历史巡逻台账</h3>
-              <div style={{ display: "flex", gap: 8 }}>
-                <button className="btn btn-small" onClick={handleExportCsv}>
-                  导出 CSV
-                </button>
-                <button className="btn btn-small" onClick={() => setShowHistory(false)}>
-                  返回首页
-                </button>
-              </div>
-            </div>
-            <div className="section-body">
-              {/* 筛选栏 */}
-              <div className="filter-bar">
-                <input
-                  type="text"
-                  className="form-input filter-input"
-                  placeholder="搜索关键词（地点、人员、事件类型）"
-                  value={historyFilter.keyword}
-                  onChange={(e) =>
-                    setHistoryFilter({ ...historyFilter, keyword: e.target.value })
-                  }
-                />
-                <input
-                  type="date"
-                  className="form-input filter-date"
-                  value={historyFilter.dateFrom}
-                  onChange={(e) =>
-                    setHistoryFilter({ ...historyFilter, dateFrom: e.target.value })
-                  }
-                  title="开始日期"
-                />
-                <input
-                  type="date"
-                  className="form-input filter-date"
-                  value={historyFilter.dateTo}
-                  onChange={(e) =>
-                    setHistoryFilter({ ...historyFilter, dateTo: e.target.value })
-                  }
-                  title="结束日期"
-                />
-                <select
-                  className="form-input filter-select"
-                  value={historyFilter.eventType}
-                  onChange={(e) =>
-                    setHistoryFilter({ ...historyFilter, eventType: e.target.value })
-                  }
-                >
-                  <option value="">全部类型</option>
-                  {historyEventTypes.map((t) => (
-                    <option key={t} value={t}>{t}</option>
-                  ))}
-                </select>
-                <select
-                  className="form-input filter-select"
-                  value={historyFilter.riskLevel}
-                  onChange={(e) =>
-                    setHistoryFilter({ ...historyFilter, riskLevel: e.target.value })
-                  }
-                >
-                  <option value="">全部风险</option>
-                  <option value="low">低风险</option>
-                  <option value="medium">中风险</option>
-                  <option value="high">高风险</option>
-                </select>
-              </div>
-
-              {/* 记录表格 */}
-              {filteredRecords.length === 0 ? (
-                <div className="empty-state">暂无历史记录</div>
-              ) : (
-                <table className="records-table">
-                  <thead>
-                    <tr>
-                      <th>时间</th>
-                      <th>地点</th>
-                      <th>巡逻人员</th>
-                      <th>事件类型</th>
-                      <th>目标数</th>
-                      <th>风险等级</th>
-                      <th>操作</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredRecords.map((r) => {
-                      const highCount = r.annotations.filter(
-                        (a) => a.riskLevel === "high"
-                      ).length;
-                      return (
-                        <tr key={r.id}>
-                          <td>{fmtDate(r.patrolTime || r.createdAt)}</td>
-                          <td>{r.location || "未填写"}</td>
-                          <td>{r.officer || "未填写"}</td>
-                          <td>
-                            <span
-                              className={`type-tag type-${
-                                r.eventType === "日常巡逻" ? "normal" : "alert"
-                              }`}
-                            >
-                              {r.eventType || "未分类"}
-                            </span>
-                          </td>
-                          <td>{r.annotations.length}</td>
-                          <td>
-                            {highCount > 0 ? (
-                              <span className="target-risk risk-high">高风险 {highCount}</span>
-                            ) : (
-                              <span className="target-risk risk-low">低</span>
-                            )}
-                          </td>
-                          <td style={{ display: "flex", gap: 6 }}>
-                            <button
-                              className="btn btn-small"
-                              onClick={() => handleViewDetail(r)}
-                            >
-                              查看
-                            </button>
-                            <button
-                              className="btn btn-small btn-danger"
-                              onClick={() => handleDeleteRecord(r.id)}
-                            >
-                              删除
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              )}
-            </div>
-          </section>
-        ) : viewingRecord ? (
-          /* ====== 查看历史详情（只读） ====== */
-          <div className="detail-workbench">
-            <section className="detail-image-section">
-              <div className="section-header">
-                <h3>
-                  历史记录查看 - {fmtDate(viewingRecord.patrolTime || viewingRecord.createdAt)}
-                </h3>
-              </div>
-              <AnnotationCanvas
-                imageDataUrl={viewingRecord.imageDataUrl}
-                annotations={viewingRecord.annotations}
-                selectedId={selectedId}
-                onSelect={handleSelectAnnotation}
-                onUpdate={handleUpdateAnnotation}
-              />
-            </section>
-            <section className="section">
-              <div className="section-body">
-                <RecordPreview
-                  record={viewingRecord}
-                  onUpdate={() => {}}
-                  onSave={() => {}}
-                  editable={false}
-                />
-              </div>
-            </section>
-          </div>
-        ) : imageDataUrl && record ? (
-          /* ====== 识别工作台（三栏布局） ====== */
-          <div className="workbench">
-            {/* 左栏：图片识别区 + 目标列表 */}
-            <section className="section section-image">
-              {/* 图片信息栏 */}
-              <div className="image-info-bar">
-                <span className="info-tag">YOLO 模型</span>
-                {detecting ? (
-                  <span>识别中...</span>
-                ) : (
-                  <span>
-                    共识别 <span className="info-count">{annotations.length}</span> 个目标
-                  </span>
-                )}
-                {personCount > 0 && (
-                  <span className="info-tag" style={{ background: "var(--color-person-bg)", color: "var(--color-person)" }}>
-                    人员 {personCount}
-                  </span>
-                )}
-                {vehicleCount > 0 && (
-                  <span className="info-tag" style={{ background: "var(--color-vehicle-bg)", color: "var(--color-vehicle)" }}>
-                    车辆 {vehicleCount}
-                  </span>
-                )}
-                {objectCount > 0 && (
-                  <span className="info-tag" style={{ background: "var(--color-object-bg)", color: "var(--color-object)" }}>
-                    物品 {objectCount}
-                  </span>
-                )}
-              </div>
-
-              {/* 模型加载中 */}
-              {modelLoading && (
-                <div className="detect-loading">
-                  <div className="detect-spinner" />
-                  <p>首次加载 YOLO 模型，请稍候...</p>
-                  <p className="detect-hint">
-                    模型文件约 12MB，仅在首次使用时下载，后续将缓存到浏览器
-                  </p>
-                </div>
-              )}
-
-              {/* 识别中 */}
-              {detecting && !modelLoading && (
-                <div className="detect-loading">
-                  <div className="detect-spinner" />
-                  <p>YOLO 模型识别中...</p>
-                </div>
-              )}
-
-              {/* 识别失败 */}
-              {!detecting && detectError && (
-                <div className="detect-error">
-                  <p>识别失败：{detectError}</p>
-                  <p className="detect-hint">
-                    请检查模型文件 public/models/yolov8n.onnx 是否存在。您仍可手动新增标注。
-                  </p>
-                </div>
-              )}
-
-              {/* 无识别结果 */}
-              {!detecting && !detectError && annotations.length === 0 && !modelLoading && (
-                <div className="detect-empty">
-                  <p>未识别到目标，可手动新增标注。</p>
-                </div>
-              )}
-
-              {/* 标注画布 */}
-              <AnnotationCanvas
-                imageDataUrl={imageDataUrl}
-                annotations={annotations}
-                selectedId={selectedId}
-                onSelect={handleSelectAnnotation}
-                onUpdate={handleUpdateAnnotation}
-              />
-
-              {/* 目标列表 */}
-              <div className="target-list">
+        <AnimatePresence mode="wait">
+          {showHistory ? (
+            /* ====== 历史台账视图 ====== */
+            <motion.div key="history" {...pageTransition}>
+              <section className="section section-full card-enter">
                 <div className="section-header">
-                  <h3>识别目标列表</h3>
-                </div>
-                {annotations.length === 0 ? (
-                  <div style={{ padding: 20, textAlign: "center", color: "var(--color-text-muted)", fontSize: "0.85rem" }}>
-                    暂无目标，可点击「+ 新增标注」手动添加
-                  </div>
-                ) : (
-                  annotations.map((ann) => (
-                    <div
-                      key={ann.id}
-                      className={`target-item ${ann.id === selectedId ? "selected" : ""}`}
-                      onClick={() => handleSelectAnnotation(ann.id)}
-                    >
-                      <div
-                        className="target-type-icon"
-                        style={{ background: getTypeBg(ann.type) }}
-                      >
-                        {getTypeEmoji(ann.type)}
-                      </div>
-                      <div className="target-info">
-                        <div className="target-name">{ann.label}</div>
-                        <div className="target-sub">{ann.note}</div>
-                      </div>
-                      <span className="target-conf">
-                        {Math.round(ann.confidence * 100)}%
-                      </span>
-                      <span className={`target-risk risk-${ann.riskLevel}`}>
-                        {riskLabel(ann.riskLevel)}
-                      </span>
-                    </div>
-                  ))
-                )}
-              </div>
-            </section>
-
-            {/* 中栏：标注编辑器 */}
-            <section className="section">
-              <div className="section-body">
-                <AnnotationEditor
-                  annotation={selectedAnnotation}
-                  onUpdate={handleUpdateAnnotation}
-                />
-              </div>
-            </section>
-
-            {/* 右栏：巡逻记录 */}
-            <section className="section">
-              <div className="section-body">
-                <RecordPreview
-                  record={record}
-                  onUpdate={(updated) => {
-                    setRecord(updated);
-                    setAnnotations(updated.annotations);
-                  }}
-                  onSave={handleSaveRecord}
-                  editable={true}
-                />
-              </div>
-            </section>
-          </div>
-        ) : (
-          /* ====== 首页工作台 ====== */
-          <div className="dashboard">
-            {/* 功能状态卡片 */}
-            <div className="stat-cards">
-              <div className="stat-card">
-                <div className="stat-card-icon">🤖</div>
-                <div className="stat-card-info">
-                  <div className="stat-card-label">AI 识别引擎</div>
-                  <div className="stat-card-value">YOLOv8</div>
-                </div>
-              </div>
-              <div className="stat-card">
-                <div className="stat-card-icon">🎯</div>
-                <div className="stat-card-info">
-                  <div className="stat-card-label">AR 标注</div>
-                  <div className="stat-card-value">就绪</div>
-                </div>
-              </div>
-              <div className="stat-card">
-                <div className="stat-card-icon">📋</div>
-                <div className="stat-card-info">
-                  <div className="stat-card-label">今日记录</div>
-                  <div className="stat-card-value">{todayStats.recordCount}</div>
-                </div>
-              </div>
-              <div className="stat-card">
-                <div className="stat-card-icon">⚠️</div>
-                <div className="stat-card-info">
-                  <div className="stat-card-label">今日高风险</div>
-                  <div className="stat-card-value">{todayStats.highRiskCount}</div>
-                </div>
-              </div>
-            </div>
-
-            {/* 首页双栏 */}
-            <div className="dashboard-main">
-              {/* 左侧：上传区域 */}
-              <div className="upload-section">
-                <div className="upload-section-title">
-                  现场照片上传
-                </div>
-                <ImageUploader onImageLoaded={handleImageLoaded} hasImage={false} />
-                <div style={{
-                  marginTop: 16,
-                  display: "flex",
-                  gap: 24,
-                  fontSize: "0.78rem",
-                  color: "var(--color-text-muted)",
-                }}>
-                  <span>支持 JPG / PNG 格式</span>
-                  <span>本地识别，不上传服务器</span>
-                  <span>YOLOv8 ONNX 推理</span>
-                </div>
-              </div>
-
-              {/* 右侧：最近记录 + 今日统计 */}
-              <div>
-                <div className="recent-section" style={{ marginBottom: 16 }}>
-                  <div className="recent-section-title">
-                    <span>今日巡逻统计</span>
-                  </div>
-                  <div style={{
-                    display: "flex",
-                    gap: 16,
-                    fontSize: "0.85rem",
-                  }}>
-                    <div>
-                      <span style={{ color: "var(--color-text-muted)" }}>记录数：</span>
-                      <strong>{todayStats.recordCount}</strong>
-                    </div>
-                    <div>
-                      <span style={{ color: "var(--color-text-muted)" }}>目标数：</span>
-                      <strong>{todayStats.targetCount}</strong>
-                    </div>
-                    <div>
-                      <span style={{ color: "var(--color-text-muted)" }}>高风险：</span>
-                      <strong style={{ color: "var(--color-danger)" }}>{todayStats.highRiskCount}</strong>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="recent-section">
-                  <div className="recent-section-title">
-                    <span>最近巡逻记录</span>
-                    <button
-                      className="btn btn-small"
-                      onClick={() => setShowHistory(true)}
-                    >
-                      查看全部
+                  <h3>历史巡逻台账</h3>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <button className="btn btn-small" onClick={handleExportCsv}>
+                      导出 CSV
+                    </button>
+                    <button className="btn btn-small btn-primary" onClick={handleExportZip}>
+                      导出 ZIP (含图片)
+                    </button>
+                    <button className="btn btn-small" onClick={() => setShowHistory(false)}>
+                      返回首页
                     </button>
                   </div>
-                  {records.length === 0 ? (
-                    <div className="recent-empty">暂无巡逻记录</div>
+                </div>
+                <div className="section-body">
+                  {/* 筛选栏 */}
+                  <div className="filter-bar">
+                    <input
+                      type="text"
+                      className="form-input filter-input"
+                      placeholder="搜索关键词（地点、人员、事件类型）"
+                      value={historyFilter.keyword}
+                      onChange={(e) =>
+                        setHistoryFilter({ ...historyFilter, keyword: e.target.value })
+                      }
+                    />
+                    <input
+                      type="date"
+                      className="form-input filter-date"
+                      value={historyFilter.dateFrom}
+                      onChange={(e) =>
+                        setHistoryFilter({ ...historyFilter, dateFrom: e.target.value })
+                      }
+                      title="开始日期"
+                    />
+                    <input
+                      type="date"
+                      className="form-input filter-date"
+                      value={historyFilter.dateTo}
+                      onChange={(e) =>
+                        setHistoryFilter({ ...historyFilter, dateTo: e.target.value })
+                      }
+                      title="结束日期"
+                    />
+                    <select
+                      className="form-input filter-select"
+                      value={historyFilter.eventType}
+                      onChange={(e) =>
+                        setHistoryFilter({ ...historyFilter, eventType: e.target.value })
+                      }
+                    >
+                      <option value="">全部类型</option>
+                      {historyEventTypes.map((t) => (
+                        <option key={t} value={t}>{t}</option>
+                      ))}
+                    </select>
+                    <select
+                      className="form-input filter-select"
+                      value={historyFilter.riskLevel}
+                      onChange={(e) =>
+                        setHistoryFilter({ ...historyFilter, riskLevel: e.target.value })
+                      }
+                    >
+                      <option value="">全部风险</option>
+                      <option value="low">低风险</option>
+                      <option value="medium">中风险</option>
+                      <option value="high">高风险</option>
+                    </select>
+                  </div>
+
+                  {/* 记录表格 */}
+                  {filteredRecords.length === 0 ? (
+                    <div className="empty-state">暂无历史记录</div>
                   ) : (
-                    records.slice(0, 5).map((r) => {
-                      const eventTypeBg =
-                        r.eventType === "日常巡逻"
-                          ? "var(--color-person-bg)"
-                          : "var(--color-object-bg)";
-                      return (
-                        <div
-                          key={r.id}
-                          className="recent-item"
-                          onClick={() => handleViewDetail(r)}
-                        >
-                          <div className="recent-item-type" style={{ background: eventTypeBg }}>
-                            {r.eventType === "日常巡逻" ? "📋" : "⚠️"}
-                          </div>
-                          <div className="recent-item-info">
-                            <div className="recent-item-title">
-                              {r.eventType || "未分类"} - {r.location || "未填写地点"}
-                            </div>
-                            <div className="recent-item-sub">
-                              {r.annotations.length} 个目标
-                              {r.annotations.filter((a) => a.riskLevel === "high").length > 0 &&
-                                ` · 高风险 ${r.annotations.filter((a) => a.riskLevel === "high").length}`}
-                            </div>
-                          </div>
-                          <span className="recent-item-time">
-                            {fmtDate(r.createdAt)}
-                          </span>
-                        </div>
-                      );
-                    })
+                    <table className="records-table">
+                      <thead>
+                        <tr>
+                          <th>缩略图</th>
+                          <th>时间</th>
+                          <th>地点</th>
+                          <th>巡逻人员</th>
+                          <th>事件类型</th>
+                          <th>目标数</th>
+                          <th>风险等级</th>
+                          <th>操作</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredRecords.map((r) => {
+                          const highCount = r.annotations.filter(
+                            (a) => a.riskLevel === "high"
+                          ).length;
+                          return (
+                            <tr key={r.id}>
+                              <td>
+                                <img
+                                  src={r.imageDataUrl}
+                                  alt="巡逻图片缩略图"
+                                  className="table-thumb"
+                                  onClick={() => handleViewDetail(r)}
+                                />
+                              </td>
+                              <td>{fmtDate(r.patrolTime || r.createdAt)}</td>
+                              <td>{r.location || "未填写"}</td>
+                              <td>{r.officer || "未填写"}</td>
+                              <td>
+                                <span
+                                  className={`type-tag type-${
+                                    r.eventType === "日常巡逻" ? "normal" : "alert"
+                                  }`}
+                                >
+                                  {r.eventType || "未分类"}
+                                </span>
+                              </td>
+                              <td>{r.annotations.length}</td>
+                              <td>
+                                {highCount > 0 ? (
+                                  <span className="target-risk risk-high">高风险 {highCount}</span>
+                                ) : (
+                                  <span className="target-risk risk-low">低</span>
+                                )}
+                              </td>
+                              <td style={{ display: "flex", gap: 6 }}>
+                                <button
+                                  className="btn btn-small"
+                                  onClick={() => handleViewDetail(r)}
+                                >
+                                  查看
+                                </button>
+                                <button
+                                  className="btn btn-small btn-danger"
+                                  onClick={() => handleDeleteRecord(r.id)}
+                                >
+                                  删除
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
                   )}
                 </div>
+              </section>
+            </motion.div>
+          ) : viewingRecord ? (
+            /* ====== 查看历史详情（只读） ====== */
+            <motion.div key="detail" {...pageTransition}>
+              <div className="detail-workbench">
+                <section className="detail-image-section">
+                  <div className="section-header">
+                    <h3>
+                      历史记录查看 - {fmtDate(viewingRecord.patrolTime || viewingRecord.createdAt)}
+                    </h3>
+                  </div>
+                  <AnnotationCanvas
+                    imageDataUrl={viewingRecord.imageDataUrl}
+                    annotations={viewingRecord.annotations}
+                    selectedId={selectedId}
+                    onSelect={handleSelectAnnotation}
+                    onUpdate={handleUpdateAnnotation}
+                  />
+                </section>
+                <section className="section">
+                  <div className="section-body">
+                    <RecordPreview
+                      record={viewingRecord}
+                      onUpdate={() => {}}
+                      onSave={() => {}}
+                      editable={false}
+                    />
+                  </div>
+                </section>
               </div>
-            </div>
-          </div>
-        )}
+            </motion.div>
+          ) : imageDataUrl && record ? (
+            /* ====== 识别工作台（三栏布局） ====== */
+            <motion.div key="workbench" {...pageTransition}>
+              <div className="workbench">
+                {/* 左栏：图片识别区 + 目标列表 */}
+                <section className="section section-image">
+                  <div className="image-info-bar">
+                    <span className="info-tag">YOLO 模型</span>
+                    {detecting ? (
+                      <span>识别中...</span>
+                    ) : (
+                      <span>
+                        共识别 <span className="info-count">{annotations.length}</span> 个目标
+                      </span>
+                    )}
+                    {personCount > 0 && (
+                      <span className="info-tag" style={{ background: "var(--color-person-bg)", color: "var(--color-person)" }}>
+                        人员 {personCount}
+                      </span>
+                    )}
+                    {vehicleCount > 0 && (
+                      <span className="info-tag" style={{ background: "var(--color-vehicle-bg)", color: "var(--color-vehicle)" }}>
+                        车辆 {vehicleCount}
+                      </span>
+                    )}
+                    {objectCount > 0 && (
+                      <span className="info-tag" style={{ background: "var(--color-object-bg)", color: "var(--color-object)" }}>
+                        物品 {objectCount}
+                      </span>
+                    )}
+                  </div>
+
+                  {modelLoading && (
+                    <div className="detect-loading">
+                      <div className="detect-spinner" />
+                      <p>首次加载 YOLO 模型，请稍候...</p>
+                      <p className="detect-hint">
+                        模型文件约 12MB，仅在首次使用时下载，后续将缓存到浏览器
+                      </p>
+                    </div>
+                  )}
+
+                  {detecting && !modelLoading && (
+                    <div className="detect-loading">
+                      <div className="detect-spinner" />
+                      <p>YOLO 模型识别中...</p>
+                    </div>
+                  )}
+
+                  {!detecting && detectError && (
+                    <div className="detect-error">
+                      <p>识别失败：{detectError}</p>
+                      <p className="detect-hint">
+                        请检查模型文件 public/models/yolov8n.onnx 是否存在。您仍可手动新增标注。
+                      </p>
+                    </div>
+                  )}
+
+                  {!detecting && !detectError && annotations.length === 0 && !modelLoading && (
+                    <div className="detect-empty">
+                      <p>未识别到目标，可手动新增标注。</p>
+                    </div>
+                  )}
+
+                  <AnnotationCanvas
+                    imageDataUrl={imageDataUrl}
+                    annotations={annotations}
+                    selectedId={selectedId}
+                    onSelect={handleSelectAnnotation}
+                    onUpdate={handleUpdateAnnotation}
+                  />
+
+                  <div className="target-list">
+                    <div className="section-header">
+                      <h3>识别目标列表</h3>
+                    </div>
+                    {annotations.length === 0 ? (
+                      <div style={{ padding: 20, textAlign: "center", color: "var(--color-text-muted)", fontSize: "0.85rem" }}>
+                        暂无目标，可点击「+ 新增标注」手动添加
+                      </div>
+                    ) : (
+                      annotations.map((ann) => (
+                        <div
+                          key={ann.id}
+                          className={`target-item ${ann.id === selectedId ? "selected" : ""}`}
+                          onClick={() => handleSelectAnnotation(ann.id)}
+                        >
+                          <div
+                            className="target-type-icon"
+                            style={{ background: getTypeBg(ann.type) }}
+                          >
+                            {getTypeEmoji(ann.type)}
+                          </div>
+                          <div className="target-info">
+                            <div className="target-name">{ann.label}</div>
+                            <div className="target-sub">{ann.note}</div>
+                          </div>
+                          <span className="target-conf">
+                            {Math.round(ann.confidence * 100)}%
+                          </span>
+                          <span className={`target-risk risk-${ann.riskLevel}`}>
+                            {riskLabel(ann.riskLevel)}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </section>
+
+                {/* 中栏：标注编辑器 */}
+                <section className="section">
+                  <div className="section-body">
+                    <AnnotationEditor
+                      annotation={selectedAnnotation}
+                      onUpdate={handleUpdateAnnotation}
+                    />
+                  </div>
+                </section>
+
+                {/* 右栏：巡逻记录 */}
+                <section className="section">
+                  <div className="section-body">
+                    <RecordPreview
+                      record={record}
+                      onUpdate={(updated) => {
+                        setRecord(updated);
+                        setAnnotations(updated.annotations);
+                      }}
+                      onSave={handleSaveRecord}
+                      editable={true}
+                    />
+                  </div>
+                </section>
+              </div>
+            </motion.div>
+          ) : (
+            /* ====== 首页工作台（全新 Hero + 双栏布局） ====== */
+            <motion.div key="home" {...pageTransition}>
+              <div className="dashboard">
+                {/* Hero 区域 */}
+                <div className="hero-section">
+                  <h2 className="hero-title">智慧巡逻 AR 标注助手</h2>
+                  <p className="hero-subtitle">
+                    基于 YOLOv8 的纯前端、智能化巡逻图像识别与 AR 标注工作台
+                  </p>
+                  <div className="hero-tags">
+                    <span className="hero-tag ai-tag">YOLOv8 推理引擎</span>
+                    <span className="hero-tag ar-tag">AR 标注就绪</span>
+                  </div>
+                </div>
+
+                {/* 核心工作区：左右双栏 */}
+                <div className="workspace">
+                  {/* 左侧：操作控制面板 */}
+                  <motion.div className="control-panel" {...cardEnter(0.1)}>
+                    {/* 上传卡片 */}
+                    <div className="panel-card">
+                      <div className="panel-card-title">
+                        <span className="icon" style={{ background: "var(--color-accent-light)" }}>
+                          📷
+                        </span>
+                        现场照片上传
+                      </div>
+                      <ImageUploader
+                        onImageLoaded={handleImageLoaded}
+                        hasImage={false}
+                      />
+                      <div style={{
+                        marginTop: 12,
+                        display: "flex",
+                        gap: 16,
+                        fontSize: "0.74rem",
+                        color: "var(--color-text-muted)",
+                        justifyContent: "center",
+                      }}>
+                        <span>JPG / PNG</span>
+                        <span>本地识别 · 不上传</span>
+                        <span>YOLOv8 ONNX</span>
+                      </div>
+                    </div>
+
+                    {/* 模型控制卡片 */}
+                    <div className="panel-card">
+                      <div className="panel-card-title">
+                        <span className="icon" style={{ background: "var(--color-accent-light)" }}>
+                          ⚙️
+                        </span>
+                        模型控制
+                      </div>
+
+                      {/* 模型选择 */}
+                      <div className="model-control-row">
+                        <span style={{ fontSize: "0.82rem", fontWeight: 500, color: "var(--color-text-secondary)" }}>
+                          推理模型
+                        </span>
+                        <select
+                          className="model-select"
+                          value={selectedModel}
+                          onChange={(e) => setSelectedModel(e.target.value)}
+                        >
+                          <option value="yolov8">YOLOv8 Nano</option>
+                          <option value="yolov8s">YOLOv8 Small</option>
+                          <option value="yolo11">YOLO26</option>
+                        </select>
+                      </div>
+
+                      {/* 置信度阈值滑块 */}
+                      <div className="confidence-control">
+                        <div className="confidence-label-row">
+                          <span className="confidence-label">置信度阈值</span>
+                          <span className="confidence-value">
+                            {(confidenceThreshold * 100).toFixed(0)}%
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          className="modern-slider"
+                          min="0"
+                          max="1"
+                          step="0.05"
+                          value={confidenceThreshold}
+                          onChange={(e) => setConfidenceThreshold(parseFloat(e.target.value))}
+                        />
+                      </div>
+
+                      {/* 开始识别按钮 */}
+                      <button
+                        className="btn-start-detect"
+                        onClick={() => {
+                          document.querySelector<HTMLInputElement>("#home-upload-input")?.click();
+                        }}
+                      >
+                        <span>⚡</span>
+                        <span>开始智能识别</span>
+                      </button>
+                    </div>
+
+                    {/* 最近记录轻量列表 */}
+                    {records.length > 0 && (
+                      <div className="panel-card">
+                        <div className="recent-mini" style={{ borderTop: "none", paddingTop: 0, marginTop: 0 }}>
+                          <div className="recent-mini-title">最近巡逻记录</div>
+                          {records.slice(0, 4).map((r) => (
+                            <div
+                              key={r.id}
+                              className="recent-mini-item"
+                              onClick={() => handleViewDetail(r)}
+                            >
+                              <img
+                                src={r.imageDataUrl}
+                                alt=""
+                                className="recent-mini-thumb"
+                              />
+                              <div className="recent-mini-info">
+                                <div style={{ fontWeight: 600, fontSize: "0.78rem" }}>
+                                  {r.eventType || "未分类"}
+                                </div>
+                                <div style={{ fontSize: "0.72rem", color: "var(--color-text-muted)" }}>
+                                  {r.location || "未填写地点"}
+                                </div>
+                              </div>
+                              <span className="recent-mini-time">
+                                {fmtDate(r.createdAt).slice(5)}
+                              </span>
+                            </div>
+                          ))}
+                          {records.length > 4 && (
+                            <button
+                              className="btn btn-small"
+                              style={{ width: "100%", marginTop: 8 }}
+                              onClick={() => setShowHistory(true)}
+                            >
+                              查看全部 ({records.length})
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </motion.div>
+
+                  {/* 右侧：AR 智能画布 */}
+                  <motion.div className="ar-canvas-wrapper" {...cardEnter(0.2)}>
+                    {/* Mac 风格窗口标题栏 */}
+                    <div className="ar-canvas-header">
+                      <div className="ar-canvas-dot">
+                        <span />
+                        <span />
+                        <span />
+                      </div>
+                      <span className="ar-canvas-title">AR 智能画布</span>
+                      {/* 画布内联统计 */}
+                      <div className="ar-canvas-stats">
+                        <div className="ar-stat-item">
+                          今日记录 <strong>{todayStats.recordCount}</strong>
+                        </div>
+                        <div className="ar-stat-item">
+                          目标数 <strong>{todayStats.targetCount}</strong>
+                        </div>
+                        <div className="ar-stat-item">
+                          高风险{" "}
+                          <strong style={{ color: todayStats.highRiskCount > 0 ? "var(--color-danger)" : undefined }}>
+                            {todayStats.highRiskCount}
+                          </strong>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 画布占位区 */}
+                    <div className="ar-canvas-placeholder">
+                      <div className="ar-placeholder-icon">🖼️</div>
+                      <div className="ar-placeholder-title">等待上传巡逻图片</div>
+                      <div className="ar-placeholder-hint">
+                        在左侧上传现场照片，AI 将自动识别目标并生成 AR 标注，所有处理均在本地完成
+                      </div>
+                    </div>
+                  </motion.div>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </main>
     </div>
   );
