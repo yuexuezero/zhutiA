@@ -133,7 +133,8 @@ const App: React.FC = () => {
         const newAnnotations = await detectObjectsWithYolo(
           dataUrl,
           img.naturalWidth,
-          img.naturalHeight
+          img.naturalHeight,
+          { confidenceThreshold }
         );
         setAnnotations(newAnnotations);
         setModelLoading(false);
