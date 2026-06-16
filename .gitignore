@@ -1,0 +1,21 @@
+# 依赖
+node_modules/
+
+# Vite 临时文件
+vite.config.ts.timestamp-*.mjs
+
+# Trae IDE 内部文件
+.agents/
+skills-lock.json
+
+# 构建产物
+dist/
+
+# 环境变量
+.env
+.env.local
+.env.*.local
+
+# 系统文件
+.DS_Store
+Thumbs.db
