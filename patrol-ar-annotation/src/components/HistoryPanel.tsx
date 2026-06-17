@@ -67,9 +67,9 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({ records, onRefresh, onViewD
   };
 
   /** 处理删除 */
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     if (window.confirm("确定要删除这条记录吗？")) {
-      deleteRecord(id);
+      await deleteRecord(id);
       onRefresh();
     }
   };
@@ -94,7 +94,7 @@ const HistoryPanel: React.FC<HistoryPanelProps> = ({ records, onRefresh, onViewD
             导出 CSV
           </button>
           {records.length > 0 && (
-            <button className="btn btn-small btn-danger" onClick={() => { clearAllRecords(); onRefresh(); }}>
+            <button className="btn btn-small btn-danger" onClick={async () => { await clearAllRecords(); onRefresh(); }}>
               清空
             </button>
           )}

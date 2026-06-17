@@ -72,13 +72,32 @@ const App: React.FC = () => {
   const [detectError, setDetectError] = useState<string | null>(null);
   const [modelLoading, setModelLoading] = useState(false);
 
+  /** 从 localStorage 读取置信度阈值，默认 0.5 */
+  function loadConfidenceThreshold(): number {
+    try {
+      const raw = localStorage.getItem("confidence_threshold");
+      if (raw !== null) {
+        const v = parseFloat(raw);
+        if (!isNaN(v) && v >= 0 && v <= 1) return v;
+      }
+    } catch { /* 忽略 */ }
+    return 0.5;
+  }
+
   // 模型控制状态
   const [selectedModel, setSelectedModel] = useState<string>("yolov8");
-  const [confidenceThreshold, setConfidenceThreshold] = useState<number>(0.5);
+  const [confidenceThreshold, setConfidenceThreshold] = useState<number>(loadConfidenceThreshold);
+
+  /** 置信度阈值变化时持久化到 localStorage */
+  useEffect(() => {
+    try {
+      localStorage.setItem("confidence_threshold", String(confidenceThreshold));
+    } catch { /* 忽略 */ }
+  }, [confidenceThreshold]);
 
   // ========== 初始化 ==========
   useEffect(() => {
-    setRecords(loadRecords());
+    loadRecords().then(setRecords);
   }, []);
 
   // 鼠标跟随背景光效：在 body 上设置 CSS 变量供径向渐变使用
@@ -93,8 +112,9 @@ const App: React.FC = () => {
     return () => window.removeEventListener("mousemove", handleMouseMove);
   }, []);
 
-  const refreshRecords = useCallback(() => {
-    setRecords(loadRecords());
+  const refreshRecords = useCallback(async () => {
+    const data = await loadRecords();
+    setRecords(data);
   }, []);
 
   // ========== 今日统计 ==========
@@ -159,7 +179,7 @@ const App: React.FC = () => {
       setDetectError("图片加载失败");
     };
     img.src = dataUrl;
-  }, []);
+  }, [confidenceThreshold]);
 
   // ========== 标注操作 ==========
   const handleSelectAnnotation = useCallback((id: string | null) => {
@@ -218,7 +238,7 @@ const App: React.FC = () => {
   }, [selectedId]);
 
   // ========== 巡逻记录操作 ==========
-  const handleSaveRecord = useCallback(() => {
+  const handleSaveRecord = useCallback(async () => {
     if (!record) return;
     if (!record.location.trim()) {
       alert("请填写巡逻地点。");
@@ -228,8 +248,8 @@ const App: React.FC = () => {
       alert("请填写巡逻人员。");
       return;
     }
-    addRecord(record);
-    refreshRecords();
+    await addRecord(record);
+    await refreshRecords();
     setImageDataUrl(null);
     setAnnotations([]);
     setSelectedId(null);
@@ -255,10 +275,10 @@ const App: React.FC = () => {
     setRecord(null);
   }, []);
 
-  const handleDeleteRecord = useCallback((id: string) => {
+  const handleDeleteRecord = useCallback(async (id: string) => {
     if (window.confirm("确定要删除这条记录吗？")) {
-      deleteRecord(id);
-      refreshRecords();
+      await deleteRecord(id);
+      await refreshRecords();
     }
   }, [refreshRecords]);
 
@@ -360,7 +380,12 @@ const App: React.FC = () => {
       {/* ====== 顶部导航栏 ====== */}
       <header className="app-header">
         <div className="header-left">
-          <div className="header-logo">🛡️</div>
+          <a href="landing.html" className="header-back-link" title="返回首页">
+            ← 首页
+          </a>
+          <div className="header-logo">
+            <img src="/images/police-shield.png" alt="公安蓝盾" />
+          </div>
           <h1 className="app-title">智慧巡逻 AR 标注助手</h1>
         </div>
         <div className="header-center">
@@ -875,9 +900,6 @@ const App: React.FC = () => {
                           今日记录 <strong>{todayStats.recordCount}</strong>
                         </div>
                         <div className="ar-stat-item">
-                          目标数 <strong>{todayStats.targetCount}</strong>
-                        </div>
-                        <div className="ar-stat-item">
                           高风险{" "}
                           <strong style={{ color: todayStats.highRiskCount > 0 ? "var(--color-danger)" : undefined }}>
                             {todayStats.highRiskCount}
@@ -901,6 +923,12 @@ const App: React.FC = () => {
           )}
         </AnimatePresence>
       </main>
+
+      {/* 页脚 */}
+      <footer className="app-footer">
+        <p>技术支持：淇骏科技研发部</p>
+        <p>Copyright © 2023-2026 北京淇骏科技有限公司</p>
+      </footer>
     </div>
   );
 };

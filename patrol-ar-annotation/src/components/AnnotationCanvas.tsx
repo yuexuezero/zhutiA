@@ -90,14 +90,17 @@ const AnnotationCanvas: React.FC<AnnotationCanvasProps> = ({
       const color = TYPE_COLORS[ann.type] || "#666";
       const isSelected = ann.id === selectedId;
       const riskStyle = RISK_STYLES[ann.riskLevel] || RISK_STYLES.low;
+      // 高风险始终标红，覆盖类型颜色
+      const isHighRisk = ann.riskLevel === "high";
+      const strokeColor = isHighRisk ? "#ff4d4f" : (isSelected ? riskStyle.borderColor : color);
 
       // 绘制矩形框
-      ctx.strokeStyle = isSelected ? riskStyle.borderColor : color;
+      ctx.strokeStyle = strokeColor;
       ctx.lineWidth = riskStyle.borderWidth;
 
-      // 选中时填充半透明背景
+      // 选中时填充半透明背景（高风险用红色填充）
       if (isSelected) {
-        ctx.fillStyle = `${color}20`;
+        ctx.fillStyle = isHighRisk ? "#ff4d4f20" : `${color}20`;
         ctx.fillRect(absX, absY, absW, absH);
       }
 
@@ -109,8 +112,8 @@ const AnnotationCanvas: React.FC<AnnotationCanvasProps> = ({
       const textW = ctx.measureText(label).width;
       const tagH = 20;
 
-      // 标签背景
-      ctx.fillStyle = color;
+      // 标签背景（高风险用红色）
+      ctx.fillStyle = isHighRisk ? "#ff4d4f" : color;
       ctx.fillRect(absX, absY - tagH, textW + 8, tagH);
 
       // 标签文字

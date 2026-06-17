@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>智慧巡逻 AR 标注助手 - 首页</title>
+  <link rel="icon" type="image/png" href="/images/police-shield.png" />
+  <style>
+    /* ========================================
+       全局设计系统 - 毛玻璃科技风格
+       ======================================== */
+    :root {
+      --color-bg-start: #fcfaff;
+      --color-bg-end: #f4f6fa;
+      --color-surface: #ffffff;
+      --color-border: #e8ebf2;
+      --color-border-light: #f0f2f7;
+      --color-text: #1a1d28;
+      --color-text-secondary: #5f6578;
+      --color-text-muted: #9aa0b4;
+      --color-tech-start: #1a3a6b;
+      --color-tech-mid: #3b4fd6;
+      --color-tech-end: #00c9a7;
+      --radius-sm: 8px;
+      --radius: 12px;
+      --radius-lg: 16px;
+      --radius-xl: 24px;
+      --shadow-sm: 0 2px 8px rgba(0,0,0,0.04);
+      --shadow: 0 4px 16px rgba(0,0,0,0.05);
+      --shadow-lg: 0 10px 30px rgba(0,0,0,0.06);
+      --shadow-xl: 0 20px 50px rgba(0,0,0,0.08);
+      --transition-fast: 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+      --transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    /* --- 微渐变背景 + 鼠标跟随光效 --- */
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+        "Microsoft YaHei", "Helvetica Neue", sans-serif;
+      background: linear-gradient(to bottom, var(--color-bg-start), var(--color-bg-end));
+      color: var(--color-text);
+      min-height: 100vh;
+      position: relative;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 鼠标跟随径向渐变光斑 */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background: radial-gradient(
+        600px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+        rgba(59, 79, 214, 0.06),
+        rgba(0, 201, 167, 0.03) 40%,
+        transparent 65%
+      );
+      transition: background 0.3s ease-out;
+    }
+
+    /* 固定装饰光斑 - 右上 */
+    .deco-blob-top-right {
+      position: fixed;
+      top: -30%;
+      right: -15%;
+      width: 700px;
+      height: 700px;
+      background: radial-gradient(circle, rgba(59,79,214,0.04) 0%, transparent 70%);
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* 固定装饰光斑 - 左下 */
+    .deco-blob-bottom-left {
+      position: fixed;
+      bottom: -25%;
+      left: -12%;
+      width: 600px;
+      height: 600px;
+      background: radial-gradient(circle, rgba(0,201,167,0.04) 0%, transparent 70%);
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ========================================
+       毛玻璃导航栏
+       ======================================== */
+    .app-header {
+      background: linear-gradient(135deg, #0d1b3e 0%, #1a3a6b 40%, #20508a 100%);
+      backdrop-filter: blur(16px) saturate(180%);
+      -webkit-backdrop-filter: blur(16px) saturate(180%);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 2px 16px rgba(13, 27, 62, 0.3);
+      height: 56px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      padding: 0 28px;
+    }
+
+    /* Logo */
+    .header-logo {
+      width: 34px;
+      height: 34px;
+      background: linear-gradient(135deg, var(--color-tech-start), var(--color-tech-mid));
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 700;
+      box-shadow: 0 2px 8px rgba(26, 58, 107, 0.2);
+      margin-right: 12px;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    .header-logo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .header-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.92);
+      letter-spacing: 0.5px;
+    }
+
+    .header-status {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      color: rgba(255, 255, 255, 0.75);
+    }
+
+    /* 呼吸灯 */
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      background: #10b981;
+      border-radius: 50%;
+      animation: statusPulse 2s infinite;
+      box-shadow: 0 0 6px rgba(16, 185, 129, 0.4);
+    }
+    @keyframes statusPulse {
+      0%, 100% { opacity: 1; box-shadow: 0 0 6px rgba(16,185,129,0.4); }
+      50% { opacity: 0.5; box-shadow: 0 0 2px rgba(16,185,129,0.1); }
+    }
+
+    /* ========================================
+       主内容区
+       ======================================== */
+    .main-wrapper {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: calc(100vh - 56px);
+      padding: 40px 24px 80px;
+    }
+
+    /* --- Hero 区域 --- */
+    .hero-section {
+      text-align: center;
+      max-width: 700px;
+      margin-bottom: 48px;
+    }
+
+    /* 呼吸灯 Tag */
+    .hero-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(135deg, rgba(59,79,214,0.08), rgba(26,58,107,0.06));
+      color: var(--color-tech-mid);
+      border: 1px solid rgba(59,79,214,0.15);
+      padding: 6px 18px;
+      border-radius: 20px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 24px;
+      animation: fadeInUp 0.6s cubic-bezier(0.4,0,0.2,1) both;
+    }
+    .hero-tag::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--color-tech-mid);
+      animation: tagBreath 2s ease-in-out infinite;
+    }
+    @keyframes tagBreath {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(59,79,214,0.5); }
+      50% { box-shadow: 0 0 0 6px rgba(59,79,214,0); }
+    }
+
+    /* 渐变色主标题 */
+    .hero-title {
+      font-size: clamp(1.8rem, 4vw, 2.6rem);
+      font-weight: 800;
+      background: linear-gradient(135deg, #1a3a6b, #3b4fd6 50%, #00c9a7);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: 1px;
+      line-height: 1.35;
+      margin-bottom: 16px;
+      animation: fadeInUp 0.6s 0.1s cubic-bezier(0.4,0,0.2,1) both;
+    }
+
+    /* 副标题 */
+    .hero-subtitle {
+      font-size: 1.05rem;
+      color: var(--color-text-secondary);
+      line-height: 1.7;
+      max-width: 560px;
+      margin: 0 auto 12px;
+      animation: fadeInUp 0.6s 0.2s cubic-bezier(0.4,0,0.2,1) both;
+    }
+
+    /* --- CTA 大按钮（流光扫过） --- */
+    .btn-start {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 16px 48px;
+      font-size: 1.1rem;
+      font-weight: 700;
+      border: none;
+      border-radius: var(--radius);
+      color: #fff;
+      background: linear-gradient(135deg, #1a3a6b, #3b4fd6 60%, #00c9a7);
+      box-shadow: 0 6px 24px rgba(59,79,214,0.3);
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      text-decoration: none;
+      transition: all var(--transition);
+      animation: fadeInUp 0.6s 0.3s cubic-bezier(0.4,0,0.2,1) both;
+      margin-bottom: 56px;
+    }
+
+    /* 流光扫过效果 */
+    .btn-start::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.18), transparent);
+      transition: left 0.6s;
+    }
+    .btn-start:hover::after {
+      left: 100%;
+    }
+    .btn-start:hover {
+      transform: translateY(-3px) scale(1.05);
+      box-shadow: 0 12px 36px rgba(59,79,214,0.45);
+    }
+    .btn-start:active {
+      transform: translateY(0) scale(0.98);
+    }
+
+    /* 按钮图标 */
+    .btn-start-icon {
+      width: 20px;
+      height: 20px;
+    }
+
+    /* --- 功能介绍卡片网格 --- */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 20px;
+      width: 100%;
+      max-width: 960px;
+    }
+
+    /* 弥散阴影卡片 */
+    .feature-card {
+      background: var(--color-surface);
+      border: 1px solid var(--color-border-light);
+      border-radius: var(--radius-lg);
+      padding: 28px 24px;
+      box-shadow: var(--shadow-sm);
+      transition: all var(--transition);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 12px;
+      animation: cardSlideUp 0.5s cubic-bezier(0.4,0,0.2,1) both;
+    }
+    .feature-card:nth-child(1) { animation-delay: 0.4s; }
+    .feature-card:nth-child(2) { animation-delay: 0.48s; }
+    .feature-card:nth-child(3) { animation-delay: 0.56s; }
+    .feature-card:nth-child(4) { animation-delay: 0.64s; }
+    .feature-card:nth-child(5) { animation-delay: 0.72s; }
+    .feature-card:nth-child(6) { animation-delay: 0.8s; }
+
+    .feature-card:hover {
+      box-shadow: var(--shadow-lg);
+      transform: translateY(-4px) scale(1.015);
+      border-color: rgba(59, 79, 214, 0.1);
+    }
+
+    /* 卡片图标 */
+    .feature-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.3rem;
+      flex-shrink: 0;
+    }
+    .feature-icon.upload {
+      background: linear-gradient(135deg, #eef0ff, #e0e4ff);
+      color: var(--color-tech-mid);
+    }
+    .feature-icon.detect {
+      background: linear-gradient(135deg, #e0f7f4, #d0f0ea);
+      color: var(--color-tech-end);
+    }
+    .feature-icon.annotate {
+      background: linear-gradient(135deg, #fff0e5, #ffe8d6);
+      color: #f59e0b;
+    }
+    .feature-icon.record {
+      background: linear-gradient(135deg, #eef0ff, #dce0ff);
+      color: var(--color-tech-start);
+    }
+    .feature-icon.search {
+      background: linear-gradient(135deg, #ecfdf5, #d1fae5);
+      color: #10b981;
+    }
+    .feature-icon.export {
+      background: linear-gradient(135deg, #fef3c7, #fde68a);
+      color: #92400e;
+    }
+
+    /* 卡片序号 */
+    .feature-number {
+      font-size: 0.7rem;
+      font-weight: 800;
+      color: var(--color-text-muted);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    /* 卡片标题 */
+    .feature-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--color-text);
+    }
+
+    /* 卡片描述 */
+    .feature-desc {
+      font-size: 0.85rem;
+      color: var(--color-text-secondary);
+      line-height: 1.6;
+    }
+
+    /* --- 动画关键帧 --- */
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes cardSlideUp {
+      from { opacity: 0; transform: translateY(24px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ========================================
+       标注前后对比区
+       ======================================== */
+    .compare-section {
+      width: 100%;
+      max-width: 1100px;
+      margin: 24px auto 64px;
+      padding: 0 24px;
+      animation: fadeInUp 0.7s 0.35s cubic-bezier(0.4,0,0.2,1) both;
+    }
+
+    .compare-content {
+      display: grid;
+      grid-template-columns: 1fr 1.4fr;
+      gap: 48px;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px solid var(--color-border-light);
+      border-radius: var(--radius-xl);
+      padding: 44px;
+      box-shadow: var(--shadow-lg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    /* 左侧文字说明 */
+    .compare-text {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .compare-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      width: fit-content;
+      background: linear-gradient(135deg, rgba(0,201,167,0.08), rgba(26,58,107,0.06));
+      color: var(--color-tech-end);
+      border: 1px solid rgba(0,201,167,0.15);
+      padding: 6px 16px;
+      border-radius: 20px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .compare-tag::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--color-tech-end);
+      box-shadow: 0 0 0 0 rgba(0,201,167,0.5);
+      animation: tagBreath 2s ease-in-out infinite;
+    }
+
+    .compare-title {
+      font-size: clamp(1.4rem, 3vw, 1.9rem);
+      font-weight: 800;
+      color: var(--color-text);
+      line-height: 1.35;
+    }
+
+    .compare-desc {
+      font-size: 0.92rem;
+      color: var(--color-text-secondary);
+      line-height: 1.7;
+    }
+
+    .compare-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .compare-list li {
+      position: relative;
+      padding-left: 24px;
+      font-size: 0.9rem;
+      color: var(--color-text-secondary);
+      line-height: 1.5;
+    }
+
+    .compare-list li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 6px;
+      width: 14px;
+      height: 14px;
+      background: linear-gradient(135deg, var(--color-tech-mid), var(--color-tech-end));
+      border-radius: 50%;
+    }
+
+    .compare-list li::after {
+      content: "";
+      position: absolute;
+      left: 4px;
+      top: 10px;
+      width: 6px;
+      height: 3px;
+      border-left: 2px solid #fff;
+      border-bottom: 2px solid #fff;
+      transform: rotate(-45deg);
+    }
+
+    .btn-compare {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: fit-content;
+      padding: 13px 32px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      border: none;
+      border-radius: var(--radius);
+      color: #fff;
+      background: linear-gradient(135deg, #1a3a6b, #3b4fd6 60%, #00c9a7);
+      box-shadow: 0 4px 16px rgba(59,79,214,0.28);
+      cursor: pointer;
+      text-decoration: none;
+      transition: all var(--transition);
+      margin-top: 4px;
+    }
+
+    .btn-compare:hover {
+      transform: translateY(-2px) scale(1.03);
+      box-shadow: 0 8px 24px rgba(59,79,214,0.4);
+    }
+
+    /* 右侧对比图容器 */
+    .compare-visual {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* 外层：相框卡片 */
+    .compare-container {
+      width: 100%;
+      padding: 14px;
+      border-radius: var(--radius-xl);
+      background: linear-gradient(145deg, #ffffff, #f8f9fc);
+      border: 1px solid var(--color-border-light);
+      box-shadow:
+        0 20px 40px rgba(13, 27, 62, 0.08),
+        0 8px 16px rgba(13, 27, 62, 0.04),
+        inset 0 1px 0 rgba(255, 255, 255, 0.8);
+      cursor: ew-resize;
+      user-select: none;
+      -webkit-user-select: none;
+      transform: perspective(1200px) rotateY(-3deg) rotateX(2deg);
+      transition: transform var(--transition);
+    }
+
+    .compare-container:hover {
+      transform: perspective(1200px) rotateY(0deg) rotateX(0deg) scale(0.96);
+      filter: blur(2px);
+    }
+
+    /* 内层：图片裁剪容器 */
+    .compare-frame {
+      position: relative;
+      width: 100%;
+      border-radius: var(--radius);
+      overflow: hidden;
+      background: #f5f5f5;
+      transition: transform var(--transition), filter var(--transition);
+    }
+
+    /* 底层：标注后的图片 */
+    .compare-image-after {
+      display: block;
+      width: 100%;
+      height: auto;
+      vertical-align: top;
+    }
+
+    /* 上层：原始图片，通过 clip-path 控制显示范围 */
+    .compare-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      clip-path: inset(0 50% 0 0);
+      pointer-events: none;
+    }
+
+    .compare-image-before {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: left center;
+    }
+
+    /* 拖动滑块 */
+    .compare-slider {
+      position: absolute;
+      top: 14px;
+      bottom: 14px;
+      left: 50%;
+      width: 2px;
+      background: rgba(255, 255, 255, 0.95);
+      box-shadow:
+        0 0 8px rgba(0, 0, 0, 0.12),
+        0 0 2px rgba(255, 255, 255, 0.9);
+      transform: translateX(-50%);
+      cursor: ew-resize;
+      z-index: 10;
+      pointer-events: none;
+      border-radius: 1px;
+    }
+
+    /* 图片下方标签 */
+    .compare-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--color-text-secondary);
+      padding: 0 8px;
+    }
+
+    /* --- 底部信息 --- */
+    .footer-note {
+      margin-top: 60px;
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--color-text-muted);
+      animation: fadeInUp 0.6s 0.9s cubic-bezier(0.4,0,0.2,1) both;
+    }
+
+    /* --- 响应式 --- */
+    @media (max-width: 900px) {
+      .compare-content {
+        grid-template-columns: 1fr;
+        gap: 32px;
+        padding: 32px;
+      }
+      .compare-text {
+        text-align: center;
+        align-items: center;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .features-grid {
+        grid-template-columns: 1fr;
+        max-width: 400px;
+      }
+      .btn-start {
+        padding: 14px 36px;
+        font-size: 1rem;
+      }
+      .hero-title {
+        font-size: 1.6rem;
+      }
+      .hero-subtitle {
+        font-size: 0.92rem;
+      }
+      .app-header {
+        padding: 0 16px;
+      }
+      .compare-section {
+        padding: 0 16px;
+      }
+      .compare-content {
+        padding: 24px;
+      }
+      .compare-title {
+        font-size: 1.35rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 固定装饰光斑 -->
+  <div class="deco-blob-top-right"></div>
+  <div class="deco-blob-bottom-left"></div>
+
+  <!-- 毛玻璃导航栏 -->
+  <header class="app-header">
+    <div class="header-logo">
+      <img src="/images/police-shield.png" alt="公安蓝盾" />
+    </div>
+    <span class="header-title">智慧巡逻 AR 标注助手</span>
+    <div class="header-status">
+      <span class="status-dot"></span>
+      <span>系统就绪</span>
+    </div>
+  </header>
+
+  <!-- 主内容 -->
+  <main class="main-wrapper">
+    <!-- Hero 区域 -->
+    <section class="hero-section">
+      <!-- 呼吸灯 Tag -->
+      <div class="hero-tag">AI 驱动 · 智能标注</div>
+
+      <!-- 渐变色标题 -->
+      <h1 class="hero-title">智慧巡逻 AR 标注助手</h1>
+
+      <!-- 副标题/介绍 -->
+      <p class="hero-subtitle">
+        街面巡逻是公安日常勤务的核心环节。巡逻人员发现可疑人员、车辆或物品时，
+        需要快速拍照记录、标注关键信息、生成标准化的巡逻台账。本系统替代手工填表，
+        提升效率与信息规范性。
+      </p>
+
+      <!-- CTA 按钮 -->
+      <a href="index.html" class="btn-start">
+        <svg class="btn-start-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="5 3 19 12 5 21 5 3" />
+        </svg>
+        进入系统
+      </a>
+    </section>
+
+    <!-- 标注前后对比区 -->
+    <section class="compare-section">
+      <div class="compare-content">
+        <!-- 左侧文字说明 -->
+        <div class="compare-text">
+          <span class="compare-tag">AI 智能识别</span>
+          <h2 class="compare-title">标注前后对比，<br>一眼看清 AI 识别效果</h2>
+          <p class="compare-desc">
+            上传街面巡逻现场照片，系统自动识别画面中的人员、车辆等关键目标，并生成带置信度的标注框。
+          </p>
+          <ul class="compare-list">
+            <li>自动检测人、车、物等关键目标</li>
+            <li>精准标注位置与置信度信息</li>
+            <li>拖动滑块对比原图与标注结果</li>
+          </ul>
+          <a href="index.html" class="btn-compare">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="5 3 19 12 5 21 5 3" />
+            </svg>
+            立即体验
+          </a>
+        </div>
+
+        <!-- 右侧对比图 -->
+        <div class="compare-visual">
+          <!-- 使用说明：将原图替换为 /images/original.jpg，将标注后的图替换为 /images/annotated.jpg -->
+          <div class="compare-container" id="compareContainer">
+            <div class="compare-frame" id="compareFrame">
+              <!-- 底层：AI 标注后的图片 -->
+              <img
+                src="/images/annotated.jpg"
+                alt="AI 标注后的街面巡逻照片"
+                class="compare-image compare-image-after"
+              />
+              <!-- 上层：原始图片，通过 clip-path 控制显示区域 -->
+              <div class="compare-overlay" id="compareOverlay">
+                <img
+                  src="/images/original.jpg"
+                  alt="原始街面巡逻照片"
+                  class="compare-image compare-image-before"
+                />
+              </div>
+            </div>
+            <!-- 拖动滑块，位于 frame 外部，避免 hover 模糊/缩放时一起变形 -->
+            <div class="compare-slider" id="compareSlider"></div>
+          </div>
+          <div class="compare-labels">
+            <span>原始图片</span>
+            <span>AI 标注</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 功能卡片 -->
+    <section class="features-grid">
+      <!-- 卡片 1 -->
+      <div class="feature-card">
+        <span class="feature-number">01</span>
+        <div class="feature-icon upload">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </svg>
+        </div>
+        <h3 class="feature-title">现场照片上传</h3>
+        <p class="feature-desc">
+          巡逻人员可用手机或电脑上传现场照片，支持拖拽或点击选择，即拍即传。
+        </p>
+      </div>
+
+      <!-- 卡片 2 -->
+      <div class="feature-card">
+        <span class="feature-number">02</span>
+        <div class="feature-icon detect">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <rect x="8" y="8" width="8" height="8" rx="1" stroke-dasharray="3 1" />
+          </svg>
+        </div>
+        <h3 class="feature-title">AI 智能识别目标</h3>
+        <p class="feature-desc">
+          系统自动识别照片中的关键目标（人、车、物等），并用标注框精准标出。
+        </p>
+      </div>
+
+      <!-- 卡片 3 -->
+      <div class="feature-card">
+        <span class="feature-number">03</span>
+        <div class="feature-icon annotate">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+          </svg>
+        </div>
+        <h3 class="feature-title">补充文字说明</h3>
+        <p class="feature-desc">
+          巡逻人员可在标注框上补充文字说明，记录可疑特征、车牌号等关键信息。
+        </p>
+      </div>
+
+      <!-- 卡片 4 -->
+      <div class="feature-card">
+        <span class="feature-number">04</span>
+        <div class="feature-icon record">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <line x1="16" y1="13" x2="8" y2="13" />
+            <line x1="16" y1="17" x2="8" y2="17" />
+          </svg>
+        </div>
+        <h3 class="feature-title">自动生成巡逻记录</h3>
+        <p class="feature-desc">
+          根据标注内容自动生成标准格式的巡逻台账，告别手工填表，规范高效。
+        </p>
+      </div>
+
+      <!-- 卡片 5 -->
+      <div class="feature-card">
+        <span class="feature-number">05</span>
+        <div class="feature-icon search">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            <line x1="8" y1="11" x2="14" y2="11" />
+            <line x1="11" y1="8" x2="11" y2="14" />
+          </svg>
+        </div>
+        <h3 class="feature-title">历史记录查询</h3>
+        <p class="feature-desc">
+          支持查询历史巡逻记录，可按时间、地点、目标类型等多维度灵活筛选。
+        </p>
+      </div>
+
+      <!-- 卡片 6 -->
+      <div class="feature-card">
+        <span class="feature-number">06</span>
+        <div class="feature-icon export">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+        </div>
+        <h3 class="feature-title">数据报表导出</h3>
+        <p class="feature-desc">
+          生成的数据可一键导出为 CSV 或 ZIP 压缩包标准报表，便于归档与上报。
+        </p>
+      </div>
+    </section>
+
+    <!-- 底部 -->
+    <div class="footer-note">
+      <p>技术支持：淇骏科技研发部</p>
+      <p>Copyright &copy; 2023-2026 北京淇骏科技有限公司</p>
+    </div>
+  </main>
+
+  <!-- 鼠标跟随光效 JS -->
+  <script>
+    document.addEventListener("mousemove", function (e) {
+      var x = (e.clientX / window.innerWidth) * 100;
+      var y = (e.clientY / window.innerHeight) * 100;
+      document.body.style.setProperty("--mouse-x", x + "%");
+      document.body.style.setProperty("--mouse-y", y + "%");
+    });
+  </script>
+
+  <!-- 标注前后对比滑块交互 JS -->
+  <script>
+    /**
+     * 初始化 before/after 对比滑块
+     * 支持自动扫动演示，也支持鼠标/触摸手动拖动
+     */
+    (function initCompareSlider() {
+      var container = document.getElementById("compareContainer");
+      var frame = document.getElementById("compareFrame");
+      var overlay = document.getElementById("compareOverlay");
+      var slider = document.getElementById("compareSlider");
+
+      // 未找到必要元素时直接退出，避免报错
+      if (!container || !frame || !overlay || !slider) return;
+
+      var isDragging = false;
+      var autoPlayTimer = null;
+      var lastTime = 0;
+      var progress = 1; // 1 ~ 0，自动扫动的进度（从右向左）
+      var direction = -1; // -1: 向左扫
+
+      /**
+       * 根据百分比更新 overlay 和滑块位置
+       * @param {number} percent - 0~100 的百分比
+       */
+      function setComparePercent(percent) {
+        percent = Math.max(0, Math.min(100, percent));
+        overlay.style.clipPath = "inset(0 " + (100 - percent) + "% 0 0)";
+        slider.style.left = percent + "%";
+      }
+
+      /**
+       * 根据鼠标/触摸位置更新对比区域显示比例
+       * @param {number} clientX - 事件触发点的水平坐标
+       */
+      function updateComparePosition(clientX) {
+        var rect = frame.getBoundingClientRect();
+        var percent = ((clientX - rect.left) / rect.width) * 100;
+        setComparePercent(percent);
+      }
+
+      /**
+       * 自动扫动动画循环
+       * 从右向左单向扫动：100% -> 0%，到达最左后瞬间回到最右重新开始
+       * 拖动时不更新 progress，让滑块跟随手指/鼠标
+       */
+      function autoPlayLoop(timestamp) {
+        if (!lastTime) lastTime = timestamp;
+        var delta = timestamp - lastTime;
+        lastTime = timestamp;
+
+        if (!isDragging) {
+          // 每 4 秒完成一次从右到左的单向扫动，可根据需要调整
+          var speed = delta / 4000;
+          progress += speed * direction;
+
+          // 到达最左端时，瞬间回到最右端重新开始
+          if (progress <= 0) {
+            progress = 1;
+          }
+
+          setComparePercent(progress * 100);
+        }
+
+        autoPlayTimer = requestAnimationFrame(autoPlayLoop);
+      }
+
+      /**
+       * 处理鼠标/触摸开始拖动
+       */
+      function onStart(e) {
+        isDragging = true;
+        updateComparePosition(e.type.indexOf("touch") >= 0 ? e.touches[0].clientX : e.clientX);
+      }
+
+      /**
+       * 处理鼠标/触摸移动中
+       */
+      function onMove(e) {
+        if (!isDragging) return;
+        e.preventDefault();
+        updateComparePosition(e.type.indexOf("touch") >= 0 ? e.touches[0].clientX : e.clientX);
+      }
+
+      /**
+       * 处理鼠标/触摸结束拖动
+       */
+      function onEnd() {
+        if (!isDragging) return;
+        isDragging = false;
+        // 从当前位置继续自动扫动
+        var currentLeft = parseFloat(slider.style.left) || 50;
+        progress = currentLeft / 100;
+      }
+
+      // 绑定鼠标事件
+      container.addEventListener("mousedown", onStart);
+      window.addEventListener("mousemove", onMove);
+      window.addEventListener("mouseup", onEnd);
+
+      // 绑定触摸事件，支持移动端
+      container.addEventListener("touchstart", onStart, { passive: true });
+      window.addEventListener("touchmove", onMove, { passive: false });
+      window.addEventListener("touchend", onEnd);
+
+      // 页面尺寸变化时保持当前比例
+      window.addEventListener("resize", function () {
+        var currentLeft = parseFloat(slider.style.left) || 50;
+        overlay.style.clipPath = "inset(0 " + (100 - currentLeft) + "% 0 0)";
+      });
+
+      // 启动自动扫动
+      lastTime = performance.now();
+      autoPlayTimer = requestAnimationFrame(autoPlayLoop);
+    })();
+  </script>
+</body>
+</html>
+
