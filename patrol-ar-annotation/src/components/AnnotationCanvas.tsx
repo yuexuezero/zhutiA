@@ -220,17 +220,20 @@ const AnnotationCanvas: React.FC<AnnotationCanvasProps> = ({
     return null;
   };
 
-  // 鼠标按下
-  const handleMouseDown = (e: React.MouseEvent) => {
-    const hit = hitTest(e.clientX, e.clientY);
+  /**
+   * 开始拖拽（通用逻辑，鼠标和触摸共用）
+   * @param clientX 指针 X 坐标
+   * @param clientY 指针 Y 坐标
+   */
+  const startDrag = (clientX: number, clientY: number) => {
+    const hit = hitTest(clientX, clientY);
     if (!hit) {
-      // 点击空白区域，取消选中
       onSelect(null);
       return;
     }
 
-    const p = toPercent(e.clientX, e.clientY)!;
-    const handle = getHandleDirection(e.clientX, e.clientY, hit);
+    const p = toPercent(clientX, clientY)!;
+    const handle = getHandleDirection(clientX, clientY, hit);
 
     dragState.current = {
       dragging: true,
@@ -245,15 +248,18 @@ const AnnotationCanvas: React.FC<AnnotationCanvasProps> = ({
     };
 
     onSelect(hit.id);
-    e.stopPropagation();
   };
 
-  // 鼠标移动
-  const handleMouseMove = (e: React.MouseEvent) => {
+  /**
+   * 拖拽移动（通用逻辑，鼠标和触摸共用）
+   * @param clientX 指针 X 坐标
+   * @param clientY 指针 Y 坐标
+   */
+  const doDrag = (clientX: number, clientY: number) => {
     const ds = dragState.current;
     if (!ds.dragging || !ds.annotationId) return;
 
-    const p = toPercent(e.clientX, e.clientY);
+    const p = toPercent(clientX, clientY);
     if (!p) return;
 
     const dx = p.px - ds.startX;
@@ -297,11 +303,47 @@ const AnnotationCanvas: React.FC<AnnotationCanvasProps> = ({
     onUpdate(updated);
   };
 
-  // 鼠标释放
-  const handleMouseUp = () => {
+  /** 结束拖拽 */
+  const endDrag = () => {
     dragState.current.dragging = false;
     dragState.current.annotationId = null;
     dragState.current.resizeHandle = null;
+  };
+
+  // 鼠标事件
+  const handleMouseDown = (e: React.MouseEvent) => {
+    startDrag(e.clientX, e.clientY);
+    e.stopPropagation();
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    doDrag(e.clientX, e.clientY);
+  };
+
+  const handleMouseUp = () => {
+    endDrag();
+  };
+
+  // 触摸事件（移动端）
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length === 1) {
+      // 单指拖拽/点击
+      const touch = e.touches[0];
+      startDrag(touch.clientX, touch.clientY);
+      e.preventDefault(); // 阻止页面滚动
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (e.touches.length === 1) {
+      const touch = e.touches[0];
+      doDrag(touch.clientX, touch.clientY);
+      e.preventDefault(); // 阻止页面跟随手指滚动
+    }
+  };
+
+  const handleTouchEnd = () => {
+    endDrag();
   };
 
   // 获取光标样式
@@ -321,7 +363,10 @@ const AnnotationCanvas: React.FC<AnnotationCanvasProps> = ({
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
-        style={{ cursor: getCursor() }}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        style={{ cursor: getCursor(), touchAction: "none" }}
       />
     </div>
   );

@@ -68,4 +68,5 @@ export interface HistoryFilter {
   dateFrom: string;
   dateTo: string;
   eventType: string;
+  riskLevel: string;
 }

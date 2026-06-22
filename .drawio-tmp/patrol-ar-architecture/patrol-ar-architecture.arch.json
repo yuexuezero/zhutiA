@@ -1,0 +1,222 @@
+{
+  "version": 1,
+  "title": "智慧巡逻AR标注助手 - 系统架构图",
+  "type": "module-diagram",
+  "source": "generated",
+  "profile": "default",
+  "theme": "tech-blue",
+  "layout": "vertical",
+  "counts": {
+    "nodes": 14,
+    "edges": 12,
+    "modules": 4
+  },
+  "nodes": [
+    {
+      "id": "sw",
+      "label": "Service Worker\n(离线缓存)",
+      "type": "service",
+      "module": "pwa",
+      "size": "medium"
+    },
+    {
+      "id": "manifest",
+      "label": "manifest.json\n(添加到主屏幕)",
+      "type": "service",
+      "module": "pwa",
+      "size": "medium"
+    },
+    {
+      "id": "html",
+      "label": "index.html / landing.html\n(应用入口)",
+      "type": "terminal",
+      "module": "pwa",
+      "size": "medium"
+    },
+    {
+      "id": "dashboard",
+      "label": "Dashboard\n(首页工作台)",
+      "type": "service",
+      "module": "ui",
+      "size": "medium"
+    },
+    {
+      "id": "workbench",
+      "label": "Workbench\n(识别工作台)",
+      "type": "service",
+      "module": "ui",
+      "size": "medium"
+    },
+    {
+      "id": "history",
+      "label": "History\n(历史台账)",
+      "type": "service",
+      "module": "ui",
+      "size": "medium"
+    },
+    {
+      "id": "yolo",
+      "label": "yoloDetection\n(YOLO ONNX 推理)",
+      "type": "process",
+      "module": "utils",
+      "size": "medium"
+    },
+    {
+      "id": "record",
+      "label": "recordGenerator\n(记录自动生成)",
+      "type": "process",
+      "module": "utils",
+      "size": "medium"
+    },
+    {
+      "id": "storage",
+      "label": "storage\n(IndexedDB/localStorage)",
+      "type": "database",
+      "module": "utils",
+      "size": "medium"
+    },
+    {
+      "id": "export",
+      "label": "exportCsv / exportZip\n(报表导出)",
+      "type": "process",
+      "module": "utils",
+      "size": "medium"
+    },
+    {
+      "id": "idb",
+      "label": "IndexedDB\n(主存储)",
+      "type": "database",
+      "module": "data",
+      "size": "medium"
+    },
+    {
+      "id": "ls",
+      "label": "localStorage\n(降级存储)",
+      "type": "database",
+      "module": "data",
+      "size": "medium"
+    },
+    {
+      "id": "onnx",
+      "label": "onnxruntime-web\n(ONNX 运行时)",
+      "type": "service",
+      "module": "data",
+      "size": "medium"
+    },
+    {
+      "id": "model",
+      "label": "YOLOv8n ONNX\n(检测模型)",
+      "type": "document",
+      "module": "data",
+      "size": "medium"
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-1",
+      "from": "sw",
+      "to": "html",
+      "type": "primary",
+      "label": "预缓存"
+    },
+    {
+      "id": "edge-2",
+      "from": "html",
+      "to": "dashboard",
+      "type": "primary",
+      "label": "加载"
+    },
+    {
+      "id": "edge-3",
+      "from": "dashboard",
+      "to": "workbench",
+      "type": "primary",
+      "label": "上传图片"
+    },
+    {
+      "id": "edge-4",
+      "from": "workbench",
+      "to": "history",
+      "type": "primary",
+      "label": "保存记录"
+    },
+    {
+      "id": "edge-5",
+      "from": "workbench",
+      "to": "yolo",
+      "type": "data",
+      "label": "调用识别"
+    },
+    {
+      "id": "edge-6",
+      "from": "yolo",
+      "to": "record",
+      "type": "data",
+      "label": "标注数据"
+    },
+    {
+      "id": "edge-7",
+      "from": "record",
+      "to": "storage",
+      "type": "data",
+      "label": "写入记录"
+    },
+    {
+      "id": "edge-8",
+      "from": "history",
+      "to": "export",
+      "type": "data",
+      "label": "导出报表"
+    },
+    {
+      "id": "edge-9",
+      "from": "storage",
+      "to": "idb",
+      "type": "data",
+      "label": "主存储"
+    },
+    {
+      "id": "edge-10",
+      "from": "storage",
+      "to": "ls",
+      "type": "optional",
+      "label": "降级"
+    },
+    {
+      "id": "edge-11",
+      "from": "yolo",
+      "to": "onnx",
+      "type": "data",
+      "label": "推理调用"
+    },
+    {
+      "id": "edge-12",
+      "from": "onnx",
+      "to": "model",
+      "type": "data",
+      "label": "加载模型"
+    }
+  ],
+  "modules": [
+    {
+      "id": "pwa",
+      "label": "PWA 离线应用层",
+      "color": "$primaryLight"
+    },
+    {
+      "id": "ui",
+      "label": "用户界面层 (React)",
+      "color": "$secondaryLight"
+    },
+    {
+      "id": "utils",
+      "label": "工具服务层",
+      "color": "$accentLight"
+    },
+    {
+      "id": "data",
+      "label": "数据与引擎层",
+      "color": "$primaryLight"
+    }
+  ]
+}

@@ -2,9 +2,16 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>智慧巡逻 AR 标注助手 - 首页</title>
   <link rel="icon" type="image/png" href="/images/police-shield.png" />
+  <!-- PWA -->
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#1a3a6b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="巡逻AR标注" />
+  <link rel="apple-touch-icon" href="/images/police-shield.png" />
   <style>
     /* ========================================
        全局设计系统 - 毛玻璃科技风格
@@ -624,6 +631,14 @@
       font-size: 0.78rem;
       color: var(--color-text-muted);
       animation: fadeInUp 0.6s 0.9s cubic-bezier(0.4,0,0.2,1) both;
+    }
+
+    /* --- 触摸设备：禁用鼠标光效，禁用 hover 动画 --- */
+    @media (hover: none) and (pointer: coarse) {
+      body::before { display: none; }
+      .feature-card:hover { transform: none !important; }
+      .btn-start:hover, .btn-compare:hover { transform: none !important; }
+      .btn-start:active, .btn-compare:active { transform: scale(0.96) !important; }
     }
 
     /* --- 响应式 --- */

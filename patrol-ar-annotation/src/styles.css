@@ -872,6 +872,10 @@ input[type="range"].modern-slider::-webkit-slider-thumb:hover {
   border: 1px solid var(--color-border-light);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
+}
+
+/* 图片区域需要裁剪溢出内容 */
+.section-image {
   overflow: hidden;
 }
 
@@ -1331,6 +1335,13 @@ input[type="range"].modern-slider::-webkit-slider-thumb:hover {
   flex: none;
 }
 
+/* 搜索按钮 - 增大尺寸使其醒目 */
+.filter-bar .btn-primary {
+  padding: 8px 24px;
+  font-size: 0.9rem;
+  min-width: 80px;
+}
+
 /* --- 记录表格 --- */
 .records-table {
   width: 100%;
@@ -1530,6 +1541,77 @@ input[type="range"].modern-slider::-webkit-slider-thumb:hover {
 }
 
 /* ========================================
+   触摸设备通用优化（手机/平板）
+   ======================================== */
+/* 关闭鼠标跟随光效（移动端无鼠标） */
+@media (hover: none) and (pointer: coarse) {
+  body::before {
+    display: none;
+  }
+
+  /* 禁用 hover 悬浮动画，改用即时反馈 */
+  .panel-card:hover,
+  .btn:hover,
+  .btn-primary:hover,
+  .btn-ghost:hover,
+  .btn-danger:hover,
+  .btn-accent:hover,
+  .btn-start-detect:hover,
+  .upload-area-modern:hover,
+  .upload-area-modern.drag-over,
+  .ar-canvas-wrapper:hover,
+  .records-table tbody tr:hover,
+  .recent-mini-item:hover,
+  .target-item.selected,
+  .target-item:hover {
+    transform: none !important;
+  }
+
+  /* 点击时有反馈即可 */
+  .btn:active,
+  .btn-primary:active,
+  .btn-start-detect:active {
+    transform: scale(0.96) !important;
+    transition: transform 0.1s;
+  }
+
+  /* 增大表单输入框触控区域 */
+  .form-input {
+    min-height: 44px;
+    font-size: 16px; /* 防止 iOS 自动缩放 */
+  }
+
+  .form-input[type="date"],
+  .form-input[type="datetime-local"] {
+    min-height: 44px;
+  }
+
+  /* 按钮最小触控区域 44px */
+  .btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 10px 18px;
+  }
+
+  .risk-btn {
+    min-height: 40px;
+    padding: 10px 0;
+  }
+
+  /* 目标列表项增大触控区域 */
+  .target-item {
+    min-height: 52px;
+    padding: 12px 18px;
+  }
+
+  /* 模型选择器增大 */
+  .model-select {
+    min-height: 40px;
+    font-size: 16px;
+  }
+}
+
+/* ========================================
    响应式适配
    ======================================== */
 @media (max-width: 1200px) {
@@ -1561,8 +1643,15 @@ input[type="range"].modern-slider::-webkit-slider-thumb:hover {
     grid-template-columns: 1fr;
   }
 
+  /* 历史表格：横向滚动 */
+  .section-body {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
   .records-table {
     font-size: 0.8rem;
+    min-width: 700px; /* 保证表格内容不被挤压 */
   }
 
   .records-table th,
@@ -1573,28 +1662,91 @@ input[type="range"].modern-slider::-webkit-slider-thumb:hover {
 
 @media (max-width: 640px) {
   .app-header {
-    padding: 0 12px;
+    padding: 0 10px;
+    height: 48px;
   }
 
   .header-center {
     display: none;
   }
 
+  .header-back-link {
+    font-size: 0.7rem;
+    padding: 3px 6px;
+  }
+
+  .header-logo {
+    width: 26px;
+    height: 26px;
+  }
+
   .app-title {
-    font-size: 0.8rem;
+    font-size: 0.75rem;
     letter-spacing: 0;
   }
 
   .app-main {
-    padding: 16px 10px 32px;
+    padding: 12px 8px 24px;
+  }
+
+  /* Hero 区域缩小 */
+  .hero-section {
+    padding: 20px 12px 12px;
   }
 
   .hero-title {
-    font-size: 1.4rem;
+    font-size: 1.3rem;
+    letter-spacing: 0.3px;
   }
 
   .hero-subtitle {
-    font-size: 0.85rem;
+    font-size: 0.82rem;
+  }
+
+  .hero-tags {
+    gap: 8px;
+  }
+
+  .hero-tag {
+    font-size: 0.72rem;
+    padding: 4px 10px;
+  }
+
+  /* 工作台间距缩小 */
+  .workspace {
+    gap: 12px;
+  }
+
+  .panel-card {
+    padding: 16px;
+  }
+
+  .dashboard {
+    gap: 16px;
+  }
+
+  /* AR画布占位区缩小 */
+  .ar-canvas-wrapper {
+    min-height: 300px;
+  }
+
+  .ar-canvas-placeholder {
+    padding: 30px 16px;
+  }
+
+  .ar-placeholder-icon {
+    width: 56px;
+    height: 56px;
+    font-size: 1.6rem;
+    margin-bottom: 12px;
+  }
+
+  .ar-placeholder-title {
+    font-size: 0.9rem;
+  }
+
+  .ar-placeholder-hint {
+    font-size: 0.76rem;
   }
 
   .section {
@@ -1614,6 +1766,7 @@ input[type="range"].modern-slider::-webkit-slider-thumb:hover {
     padding: 10px;
   }
 
+  /* 筛选栏：竖排 */
   .filter-bar {
     flex-direction: column;
   }
@@ -1625,8 +1778,10 @@ input[type="range"].modern-slider::-webkit-slider-thumb:hover {
     min-width: unset;
   }
 
+  /* 历史表格：小屏横向滚动 */
   .records-table {
     font-size: 0.74rem;
+    min-width: 600px;
   }
 
   .records-table th,
@@ -1634,29 +1789,107 @@ input[type="range"].modern-slider::-webkit-slider-thumb:hover {
     padding: 6px 4px;
   }
 
+  /* 表格缩略图缩小 */
+  .table-thumb {
+    width: 40px;
+    height: 32px;
+  }
+
+  /* 导航栏按钮 */
+  .header-actions {
+    gap: 4px;
+  }
+
   .header-actions .btn {
-    padding: 4px 8px;
-    font-size: 0.72rem;
+    padding: 6px 10px;
+    font-size: 0.7rem;
+    min-height: 36px;
   }
 
   .btn {
-    padding: 6px 12px;
-    font-size: 0.78rem;
+    padding: 8px 14px;
+    font-size: 0.8rem;
+  }
+
+  .btn-small {
+    padding: 6px 10px;
+    font-size: 0.74rem;
   }
 
   .btn-start-detect {
     padding: 12px 0;
     font-size: 0.9rem;
   }
+
+  /* 上传区缩小 */
+  .upload-area-modern {
+    padding: 24px 14px;
+  }
+
+  .upload-icon-modern {
+    width: 36px;
+    height: 36px;
+    font-size: 1.1rem;
+    margin-bottom: 10px;
+  }
+
+  .upload-text-modern {
+    font-size: 0.82rem;
+  }
+
+  .upload-hint-modern {
+    font-size: 0.72rem;
+  }
+
+  /* 目标列表距离缩短 */
+  .target-list {
+    max-height: 250px;
+  }
+
+  /* 编辑器缩小 */
+  .editor-title {
+    font-size: 0.82rem;
+  }
+
+  /* 标注统计标签缩小 */
+  .annotation-stats {
+    gap: 4px;
+  }
+
+  .stat-item {
+    font-size: 0.7rem;
+    padding: 2px 8px;
+  }
+
+  /* 图片信息栏缩小 */
+  .image-info-bar {
+    padding: 8px 12px;
+    gap: 8px;
+    font-size: 0.72rem;
+  }
+
+  .image-info-bar .info-tag {
+    font-size: 0.7rem;
+    padding: 2px 8px;
+  }
 }
 
 @media (max-width: 400px) {
   .app-title {
-    font-size: 0.7rem;
+    font-size: 0.65rem;
   }
 
   .header-actions .btn {
-    padding: 3px 6px;
-    font-size: 0.68rem;
+    padding: 4px 6px;
+    font-size: 0.65rem;
+    min-height: 32px;
+  }
+
+  .app-main {
+    padding: 10px 6px 20px;
+  }
+
+  .hero-title {
+    font-size: 1.1rem;
   }
 }
